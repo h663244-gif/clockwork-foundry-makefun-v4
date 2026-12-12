@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clockwork Foundry — a brass maze of gears and steam</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #14100a; color: #f3e6c2;
+    font-family: Georgia, "Times New Roman", serif; }
+  body { height: 720px; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 14px; padding: 6px 14px 4px;
+    border-bottom: 2px solid #8a6a2f; background: #241c10; height: 52px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: 2px; color: #ffd97a; white-space: nowrap; }
+  h1 span { color: #ff8a5e; }
+  .hud { display: flex; gap: 8px; margin-left: auto; flex-wrap: nowrap; }
+  .stat { background: #14100a; border: 1px solid #8a6a2f; border-radius: 6px;
+    padding: 3px 9px; text-align: center; min-width: 74px; }
+  .stat .label { display: block; font-size: 9px; letter-spacing: 1px; color: #bfa87a;
+    font-family: Arial, sans-serif; }
+  .stat .value { font-size: 17px; font-weight: bold; color: #fff6d8; font-family: Arial, sans-serif; }
+  .stat.wide { min-width: 168px; }
+  main { display: flex; gap: 10px; padding: 8px 12px 4px; height: 600px; }
+  .stage { position: relative; flex: 1; }
+  #maze-canvas { width: 100%; height: 592px; display: block; background: #171208;
+    border: 2px solid #8a6a2f; border-radius: 8px; cursor: pointer; }
+  #message { position: absolute; left: 10px; bottom: 8px; right: 10px; text-align: center;
+    font-size: 14px; color: #fff6d8; background: rgba(20,16,10,0.82); padding: 4px 8px;
+    border-radius: 6px; pointer-events: none; }
+  aside { width: 252px; flex: none; background: #241c10; border: 1px solid #8a6a2f;
+    border-radius: 8px; padding: 8px 10px; }
+  aside h2 { font-size: 13px; margin: 0 0 4px; letter-spacing: 1px; color: #ffd97a;
+    font-family: Arial, sans-serif; }
+  #minimap-canvas { width: 228px; height: 180px; display: block; background: #0d0a05;
+    border: 1px solid #8a6a2f; border-radius: 4px; }
+  .map-note { font-size: 11px; color: #bfa87a; margin: 3px 0 6px; font-family: Arial, sans-serif; }
+  .pressure-row { font-size: 11px; font-family: Arial, sans-serif; color: #bfa87a; margin-bottom: 6px; }
+  .pressure-bar { height: 10px; background: #14100a; border: 1px solid #8a6a2f; border-radius: 5px; overflow: hidden; }
+  #pressure-fill { height: 100%; width: 100%; background: #d9a441; }
+  .legend { font-size: 11px; line-height: 1.5; color: #f3e6c2; font-family: Arial, sans-serif; margin-bottom: 6px; }
+  .legend b { color: #ffd97a; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+  button { font-family: Arial, sans-serif; font-size: 12px; padding: 6px 4px; cursor: pointer;
+    background: #d9a441; color: #1a140e; border: none; border-radius: 5px; font-weight: bold; }
+  button:hover { background: #ffd97a; }
+  button.secondary { background: #3b2f1c; color: #f3e6c2; border: 1px solid #8a6a2f; }
+  .level-row { display: flex; gap: 5px; margin-top: 5px; }
+  .level-row button { flex: 1; }
+  footer { padding: 2px 14px; font-size: 11px; color: #bfa87a; font-family: Arial, sans-serif;
+    display: flex; justify-content: space-between; }
+  #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(20,16,10,0.78); border-radius: 8px; z-index: 5; }
+  .overlay-box { text-align: center; background: #241c10; border: 2px solid #d9a441;
+    border-radius: 10px; padding: 22px 30px; max-width: 440px; }
+  .overlay-box h2 { font-size: 30px; margin: 0 0 8px; color: #ffd97a; letter-spacing: 2px; }
+  .overlay-box p { font-size: 15px; margin: 0 0 14px; font-family: Arial, sans-serif; }
+  .overlay-box button { font-size: 15px; padding: 9px 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CLOCKWORK <span>FOUNDRY</span></h1>
+  <div class="hud">
+    <div class="stat wide"><span class="label">LEVEL</span><span class="value" id="hud-level">Level 1/6 · Boiler Room</span></div>
+    <div class="stat"><span class="label">TIME</span><span class="value" id="hud-time">00:00</span></div>
+    <div class="stat"><span class="label">MOVES</span><span class="value" id="hud-moves">0</span></div>
+    <div class="stat"><span class="label">COGS</span><span class="value" id="hud-cogs">0/3</span></div>
+    <div class="stat"><span class="label">MAP</span><span class="value" id="hud-map">0%</span></div>
+    <div class="stat"><span class="label">PRESSURE</span><span class="value" id="hud-pressure">100%</span></div>
+  </div>
+</header>
+<main>
+  <div class="stage">
+    <canvas id="maze-canvas" width="920" height="592"></canvas>
+    <div id="message">Collect every cog to power the exit door.</div>
+    <div id="overlay">
+      <div class="overlay-box">
+        <h2 id="overlay-title">FOUNDRY ESCAPED!</h2>
+        <p id="overlay-text"></p>
+        <button id="overlay-btn" type="button">Next level</button>
+      </div>
+    </div>
+  </div>
+  <aside>
+    <h2>LIVE FOUNDRY MAP — FILLS AS YOU EXPLORE</h2>
+    <canvas id="minimap-canvas" width="228" height="180"></canvas>
+    <p class="map-note">Dark = unexplored. Brass = walked floor. Green E = powered exit.</p>
+    <div class="pressure-row">BOILER PRESSURE <div class="pressure-bar"><div id="pressure-fill"></div></div></div>
+    <div class="legend">
+      <b>⚙ Cog</b> — fit it to power the exit door.<br>
+      <b>Steam vent</b> — fires on a cycle and shoves you in its arrow direction.<br>
+      <b>Gear-gate</b> — pass only while its teeth align (OPEN).<br>
+      <b>EXIT</b> — the glowing door, locked until every cog is fitted.<br>
+      Walls and shut gates cost pressure. At 0% the boiler stalls.
+    </div>
+    <div class="buttons">
+      <button id="btn-new" type="button">New Foundry</button>
+      <button id="btn-hint" type="button">Hint +5s</button>
+      <button id="btn-restart" type="button">Restart</button>
+      <button id="btn-pause" type="button">Pause</button>
+      <button id="btn-sound" type="button">Sound: on</button>
+      <button id="btn-next-level" class="secondary" type="button">Level +</button>
+    </div>
+    <div class="level-row">
+      <button id="btn-prev-level" class="secondary" type="button">← Prev level</button>
+      <button class="secondary" type="button" onclick="document.getElementById('maze-canvas').focus()">Click maze to walk</button>
+    </div>
+  </aside>
+</main>
+<footer>
+  <span>Arrows / WASD move · Click a floor tile to walk there · R restart · N new maze · H hint · P pause</span>
+  <span>6 seeded foundry floors · Steam vents · Gear-gates · Cogs power the exit</span>
+</footer>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
